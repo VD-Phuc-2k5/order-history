@@ -10,6 +10,7 @@ services:
       - "127.0.0.1:${CASSANDRA_PORT}:9042"
     volumes:
       - cassandra_data:/var/lib/cassandra
+      - ./database/migrations:/migrations:ro
     healthcheck:
       test:
         - CMD-SHELL

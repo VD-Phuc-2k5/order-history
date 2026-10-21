@@ -65,6 +65,37 @@ Inside the project directory, with the required environment active:
 npx tauri dev
 ```
 
+On the first run, the app creates an idempotent development catalog when the
+`shop` keyspace has no products. The desktop flow includes:
+
+- product and variant browsing;
+- Cassandra-backed cart and checkout;
+- order history and immutable checkout item snapshots;
+- order status, daily revenue, and inventory administration.
+
+The bundled account is development-only and is not a production authentication
+implementation.
+
+## Application Architecture
+
+Frontend dependencies point inward:
+
+```text
+presentation -> application port <- Tauri gateway
+                       |
+                     domain
+```
+
+Rust backend dependencies follow the same boundary:
+
+```text
+Tauri commands -> application service -> repository trait <- Cassandra adapter
+```
+
+Next.js is statically exported to `out/` for Tauri. Runtime data access goes
+through typed Tauri commands to Rust; the frontend does not connect directly to
+Cassandra.
+
 ## Cassandra
 
 Ensure Docker is running, then start Cassandra and Kassandra:
@@ -76,6 +107,14 @@ docker compose logs -f cassandra
 ```
 
 Open the database UI at <http://localhost:8501>.
+
+Create or update the local schema with the ordered migration entry point:
+
+```bash
+docker compose exec cassandra cqlsh -f /migrations/migrate.cql
+```
+
+See `database/README.md` for migration conventions and individual table migrations.
 
 Use `cassandra:9042` from containers on the Compose network; use `localhost:9042` from the host.
 
@@ -110,6 +149,11 @@ Husky and lint-staged check matching staged frontend files before commit. GitHub
 ## Environment Variables
 
 Configure local values in `.env`; use `.env.example` to document required variables. Never commit secrets.
+
+`CASSANDRA_HOST` defaults to `127.0.0.1` for the desktop application. The Rust
+driver translates the address advertised by the local Docker node back to the
+host address. Container-to-container clients should continue using
+`cassandra:9042`.
 
 ## License
 

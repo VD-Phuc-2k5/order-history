@@ -23,3 +23,13 @@ serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
 tauri = { version = "2.12.4", features = [] }
 tauri-plugin-log = "2"
+scylla = { version = "1.9.0", features = ["bigdecimal-04", "chrono-04"] }
+async-trait = "0.1.92"
+uuid = { version = "1.28.0", features = ["v4", "serde"] }
+chrono = { version = "0.4.45", features = ["serde"] }
+bigdecimal = "0.4.11"
+dotenvy = "0.15.7"
+tokio = { version = "1.54.0", features = ["sync"] }
+
+[dev-dependencies]
+tokio = { version = "1.54.0", features = ["macros", "rt-multi-thread"] }

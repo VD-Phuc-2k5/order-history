@@ -1,11 +1,21 @@
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {name}! Rust backend is working.")
-}
+mod application;
+mod commands;
+mod domain;
+mod infrastructure;
+
+use std::sync::Arc;
+
+use application::ShopService;
+use infrastructure::CassandraShopRepository;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let _ = dotenvy::dotenv();
+    let repository = Arc::new(CassandraShopRepository::from_env());
+    let service = ShopService::new(repository);
+
     tauri::Builder::default()
+        .manage(service)
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
@@ -16,7 +26,18 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![greet])
+        .invoke_handler(tauri::generate_handler![
+            commands::bootstrap_demo,
+            commands::get_storefront,
+            commands::get_cart,
+            commands::add_to_cart,
+            commands::update_cart_item,
+            commands::checkout,
+            commands::get_orders,
+            commands::get_order_detail,
+            commands::get_admin_dashboard,
+            commands::update_order_status,
+        ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");
 }

@@ -6,3 +6,4 @@ src-tauri/target/
 package-lock.json
 src-tauri/Cargo.lock
 src-tauri/gen/
+AGENTS.md
