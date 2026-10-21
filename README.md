@@ -1,36 +1,116 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Order History
 
-## Getting Started
+Desktop application built with Next.js, Tauri v2, and Rust.
 
-First, run the development server:
+## Tech Stack
+
+- Frontend: Next.js, React, TypeScript, Tailwind CSS v4
+- Desktop: Tauri v2, Rust
+- Database: Apache Cassandra
+- Database UI: Kassandra
+- Dev environment: Nix Flakes
+- Code quality: ESLint, Prettier, rustfmt, Clippy
+- Git hooks: Husky, lint-staged
+- CI: GitHub Actions
+
+## Prerequisites
+
+### Windows — Git Bash
+
+Install:
+
+- [Git for Windows](https://git-scm.com/downloads/win)
+- [Node.js 22](https://nodejs.org/)
+- [Rust](https://www.rust-lang.org/tools/install)
+- [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
+- [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+
+Follow the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows).
+
+### NixOS
+
+Install Nix with Flakes enabled, Git, and Docker with Compose support. The project `flake.nix` provides the development toolchain.
+
+## Setup
+
+### Windows — Git Bash
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone <repository-url>
+cd order-history
+cp .env.example .env
+npm ci
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ensure Rust and the Windows build prerequisites are installed and available in your terminal.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### NixOS
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+git clone <repository-url>
+cd order-history
+cp .env.example .env
+nix develop
+npm ci
+```
 
-## Learn More
+Replace `<repository-url>` with the actual repository URL.
 
-To learn more about Next.js, take a look at the following resources:
+## Run the Application
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Inside the project directory, with the required environment active:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npx tauri dev
+```
 
-## Deploy on Vercel
+## Cassandra
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Ensure Docker is running, then start Cassandra and Kassandra:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+docker compose up -d
+docker compose ps
+docker compose logs -f cassandra
+```
+
+Open the database UI at <http://localhost:8501>.
+
+Use `cassandra:9042` from containers on the Compose network; use `localhost:9042` from the host.
+
+Stop services:
+
+```bash
+docker compose down
+```
+
+Delete containers and database data only when intended:
+
+```bash
+docker compose down -v
+```
+
+## Code Quality
+
+```bash
+npm run lint
+npm run format
+npm run format:check
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo clippy --manifest-path src-tauri/Cargo.toml
+```
+
+`npm run format` modifies files; `format:check` only checks them. Rust commands require Rust and Cargo in the active environment.
+
+## Git Hooks and CI
+
+Husky and lint-staged check matching staged frontend files before commit. GitHub Actions runs frontend lint, formatting, build, Rust formatting, and Clippy checks on pushes and pull requests.
+
+## Environment Variables
+
+Configure local values in `.env`; use `.env.example` to document required variables. Never commit secrets.
+
+## License
+
+To be determined.
