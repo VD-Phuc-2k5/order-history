@@ -1,0 +1,34 @@
+services:
+  cassandra:
+    image: cassandra:5.0
+    environment:
+      CASSANDRA_CLUSTER_NAME: ${CASSANDRA_CLUSTER_NAME}
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_RACK: rack1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+    ports:
+      - "127.0.0.1:${CASSANDRA_PORT}:9042"
+    volumes:
+      - cassandra_data:/var/lib/cassandra
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - cqlsh 127.0.0.1 9042 -e "DESCRIBE KEYSPACES" >/dev/null 2>&1
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 90s
+
+  kassandra:
+    image: hedayati/kassandra:latest
+    ports:
+      - "127.0.0.1:${KASSANDRA_UI_PORT}:8501"
+    volumes:
+      - kassandra_data:/root/.kassandra
+    depends_on:
+      cassandra:
+        condition: service_healthy
+
+volumes:
+  cassandra_data:
+  kassandra_data:

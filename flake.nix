@@ -40,6 +40,7 @@
             ];
 
             shellHook = ''
+              set -a source .env set +a
               echo "Order History development environment"
               echo "Node: $(node --version)"
               echo "Rust: $(rustc --version)"
