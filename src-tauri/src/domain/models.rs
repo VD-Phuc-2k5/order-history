@@ -39,9 +39,37 @@ pub struct ProductView {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Storefront {
-    pub demo_user_id: String,
     pub categories: Vec<CategoryView>,
     pub products: Vec<ProductView>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoginInput {
+    pub email: String,
+    pub password: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthenticatedUser {
+    pub id: String,
+    pub full_name: String,
+    pub email: String,
+    pub role: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthSession {
+    pub token: String,
+    pub user: AuthenticatedUser,
+}
+
+#[derive(Debug, Clone)]
+pub struct UserCredentials {
+    pub user: AuthenticatedUser,
+    pub password_hash: String,
 }
 
 #[derive(Debug, Clone, Serialize)]

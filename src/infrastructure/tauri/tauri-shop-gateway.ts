@@ -3,6 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type { ShopGateway } from "@/application/ports/shop-gateway";
 import type {
   AdminDashboard,
+  AuthSession,
+  AuthenticatedUser,
   Cart,
   CheckoutForm,
   OrderDetail,
@@ -15,6 +17,17 @@ interface CheckoutResult {
 }
 
 export class TauriShopGateway implements ShopGateway {
+  login(email: string, password: string): Promise<AuthSession> {
+    return invoke("login", { input: { email, password } });
+  }
+
+  restoreSession(token: string): Promise<AuthenticatedUser> {
+    return invoke("restore_session", { sessionToken: token });
+  }
+
+  logout(token: string): Promise<void> {
+    return invoke("logout", { sessionToken: token });
+  }
   bootstrapDemo(): Promise<Storefront> {
     return invoke("bootstrap_demo");
   }
@@ -23,38 +36,45 @@ export class TauriShopGateway implements ShopGateway {
     return invoke("get_storefront");
   }
 
-  getCart(userId: string): Promise<Cart> {
-    return invoke("get_cart", { userId });
+  getCart(token: string): Promise<Cart> {
+    return invoke("get_cart", { sessionToken: token });
   }
 
-  addToCart(userId: string, variantId: string, quantity: number): Promise<Cart> {
-    return invoke("add_to_cart", { input: { userId, variantId, quantity } });
+  addToCart(token: string, variantId: string, quantity: number): Promise<Cart> {
+    return invoke("add_to_cart", {
+      sessionToken: token,
+      input: { userId: "", variantId, quantity },
+    });
   }
 
-  updateCartItem(userId: string, variantId: string, quantity: number): Promise<Cart> {
-    return invoke("update_cart_item", { input: { userId, variantId, quantity } });
+  updateCartItem(token: string, variantId: string, quantity: number): Promise<Cart> {
+    return invoke("update_cart_item", {
+      sessionToken: token,
+      input: { userId: "", variantId, quantity },
+    });
   }
 
-  async checkout(userId: string, form: CheckoutForm, idempotencyKey: string): Promise<string> {
+  async checkout(token: string, form: CheckoutForm, idempotencyKey: string): Promise<string> {
     const result = await invoke<CheckoutResult>("checkout", {
-      input: { userId, ...form, idempotencyKey },
+      sessionToken: token,
+      input: { userId: "", ...form, idempotencyKey },
     });
     return result.orderId;
   }
 
-  getOrders(userId: string): Promise<OrderSummary[]> {
-    return invoke("get_orders", { userId });
+  getOrders(token: string): Promise<OrderSummary[]> {
+    return invoke("get_orders", { sessionToken: token });
   }
 
-  getOrderDetail(orderId: string): Promise<OrderDetail> {
-    return invoke("get_order_detail", { orderId });
+  getOrderDetail(token: string, orderId: string): Promise<OrderDetail> {
+    return invoke("get_order_detail", { sessionToken: token, orderId });
   }
 
-  getAdminDashboard(): Promise<AdminDashboard> {
-    return invoke("get_admin_dashboard");
+  getAdminDashboard(token: string): Promise<AdminDashboard> {
+    return invoke("get_admin_dashboard", { sessionToken: token });
   }
 
-  updateOrderStatus(orderId: string, status: string): Promise<void> {
-    return invoke("update_order_status", { input: { orderId, status } });
+  updateOrderStatus(token: string, orderId: string, status: string): Promise<void> {
+    return invoke("update_order_status", { sessionToken: token, input: { orderId, status } });
   }
 }

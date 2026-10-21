@@ -73,8 +73,18 @@ On the first run, the app creates an idempotent development catalog when the
 - order history and immutable checkout item snapshots;
 - order status, daily revenue, and inventory administration.
 
-The bundled account is development-only and is not a production authentication
-implementation.
+The local demo includes role-based login and logout. Passwords are stored as
+Argon2 hashes, sessions expire after 12 hours, and authorization is enforced by
+the Rust application service before repository access.
+
+Development-only accounts:
+
+- Customer: `customer@phonestore.local` / `Customer@123`
+- Administrator: `admin@phonestore.local` / `Admin@123`
+
+Replace these seeded credentials and use a durable session store before a
+production deployment. Current sessions are memory-only and are invalidated
+when the Tauri backend restarts.
 
 ## Application Architecture
 

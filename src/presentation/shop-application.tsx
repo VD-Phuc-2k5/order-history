@@ -10,6 +10,7 @@ import { AppShell } from "./components/app-shell";
 import { CartView } from "./components/cart-view";
 import { CheckoutModal } from "./components/checkout-modal";
 import { OrderDetailModal } from "./components/order-detail-modal";
+import { LoginView } from "./components/login-view";
 import { OrdersView } from "./components/orders-view";
 import { ProductCard } from "./components/product-card";
 import { useShop } from "./hooks/use-shop";
@@ -34,8 +35,21 @@ export function ShopApplication() {
     );
   }
 
+  if (!shop.session) {
+    return <LoginView busy={shop.busy} error={shop.error} onLogin={shop.actions.login} />;
+  }
+
   return (
-    <AppShell view={view} cartCount={cartCount} onNavigate={setView}>
+    <AppShell
+      view={view}
+      cartCount={cartCount}
+      user={shop.session.user}
+      onNavigate={setView}
+      onLogout={() => {
+        void shop.actions.logout();
+        setView("store");
+      }}
+    >
       {shop.error && (
         <div className="alert alert--error">
           <span>{shop.error}</span>

@@ -1,5 +1,7 @@
 import type {
   AdminDashboard,
+  AuthSession,
+  AuthenticatedUser,
   Cart,
   CheckoutForm,
   OrderDetail,
@@ -8,14 +10,17 @@ import type {
 } from "@/domain/shop";
 
 export interface ShopGateway {
+  login(email: string, password: string): Promise<AuthSession>;
+  restoreSession(token: string): Promise<AuthenticatedUser>;
+  logout(token: string): Promise<void>;
   bootstrapDemo(): Promise<Storefront>;
   getStorefront(): Promise<Storefront>;
-  getCart(userId: string): Promise<Cart>;
-  addToCart(userId: string, variantId: string, quantity: number): Promise<Cart>;
-  updateCartItem(userId: string, variantId: string, quantity: number): Promise<Cart>;
-  checkout(userId: string, form: CheckoutForm, idempotencyKey: string): Promise<string>;
-  getOrders(userId: string): Promise<OrderSummary[]>;
-  getOrderDetail(orderId: string): Promise<OrderDetail>;
-  getAdminDashboard(): Promise<AdminDashboard>;
-  updateOrderStatus(orderId: string, status: string): Promise<void>;
+  getCart(token: string): Promise<Cart>;
+  addToCart(token: string, variantId: string, quantity: number): Promise<Cart>;
+  updateCartItem(token: string, variantId: string, quantity: number): Promise<Cart>;
+  checkout(token: string, form: CheckoutForm, idempotencyKey: string): Promise<string>;
+  getOrders(token: string): Promise<OrderSummary[]>;
+  getOrderDetail(token: string, orderId: string): Promise<OrderDetail>;
+  getAdminDashboard(token: string): Promise<AdminDashboard>;
+  updateOrderStatus(token: string, orderId: string, status: string): Promise<void>;
 }

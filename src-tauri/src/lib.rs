@@ -27,6 +27,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::login,
+            commands::restore_session,
+            commands::logout,
             commands::bootstrap_demo,
             commands::get_storefront,
             commands::get_cart,

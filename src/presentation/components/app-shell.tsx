@@ -2,13 +2,15 @@
 
 import type { ReactNode } from "react";
 
-import type { AppView } from "@/domain/shop";
+import type { AppView, AuthenticatedUser } from "@/domain/shop";
 
 interface AppShellProps {
   view: AppView;
   cartCount: number;
   children: ReactNode;
+  user: AuthenticatedUser;
   onNavigate: (view: AppView) => void;
+  onLogout: () => void;
 }
 
 const navigation: Array<{ id: AppView; label: string }> = [
@@ -17,7 +19,10 @@ const navigation: Array<{ id: AppView; label: string }> = [
   { id: "admin", label: "Quản trị" },
 ];
 
-export function AppShell({ view, cartCount, children, onNavigate }: AppShellProps) {
+export function AppShell({ view, cartCount, children, user, onNavigate, onLogout }: AppShellProps) {
+  const visibleNavigation = navigation.filter((item) =>
+    user.role === "admin" ? item.id === "store" || item.id === "admin" : item.id !== "admin",
+  );
   return (
     <div className="app-shell">
       <header className="site-header">
@@ -28,7 +33,7 @@ export function AppShell({ view, cartCount, children, onNavigate }: AppShellProp
           </span>
         </button>
         <nav aria-label="Điều hướng chính">
-          {navigation.map((item) => (
+          {visibleNavigation.map((item) => (
             <button
               className={view === item.id ? "nav-link nav-link--active" : "nav-link"}
               key={item.id}
@@ -39,14 +44,25 @@ export function AppShell({ view, cartCount, children, onNavigate }: AppShellProp
             </button>
           ))}
         </nav>
-        <button
-          className={view === "cart" ? "cart-button cart-button--active" : "cart-button"}
-          onClick={() => onNavigate("cart")}
-          type="button"
-        >
-          <span>Giỏ hàng</span>
-          <strong>{cartCount}</strong>
-        </button>
+        {user.role === "customer" && (
+          <button
+            className={view === "cart" ? "cart-button cart-button--active" : "cart-button"}
+            onClick={() => onNavigate("cart")}
+            type="button"
+          >
+            <span>Giỏ hàng</span>
+            <strong>{cartCount}</strong>
+          </button>
+        )}
+        <div className="user-menu">
+          <span>
+            <strong>{user.fullName}</strong>
+            <small>{user.role === "admin" ? "Quản trị viên" : "Khách hàng"}</small>
+          </span>
+          <button onClick={onLogout} type="button">
+            Đăng xuất
+          </button>
+        </div>
       </header>
       <main className="site-main">{children}</main>
       <footer>

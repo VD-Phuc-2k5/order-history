@@ -6,6 +6,8 @@ use crate::domain::*;
 pub trait ShopRepository: Send + Sync {
     async fn bootstrap_demo(&self) -> Result<Storefront, String>;
     async fn storefront(&self) -> Result<Storefront, String>;
+    async fn user_credentials(&self, email: &str) -> Result<Option<UserCredentials>, String>;
+    async fn order_owner(&self, order_id: &str) -> Result<String, String>;
     async fn cart(&self, user_id: &str) -> Result<CartView, String>;
     async fn add_to_cart(&self, input: AddCartItemInput) -> Result<CartView, String>;
     async fn update_cart_item(&self, input: UpdateCartItemInput) -> Result<CartView, String>;

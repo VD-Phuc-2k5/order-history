@@ -1,0 +1,1 @@
+ALTER TABLE shop.users ADD IF NOT EXISTS role TEXT;

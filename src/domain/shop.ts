@@ -29,9 +29,22 @@ export interface Product {
 }
 
 export interface Storefront {
-  demoUserId: string;
   categories: Category[];
   products: Product[];
+}
+
+export type UserRole = "customer" | "admin";
+
+export interface AuthenticatedUser {
+  id: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+}
+
+export interface AuthSession {
+  token: string;
+  user: AuthenticatedUser;
 }
 
 export interface CartItem {

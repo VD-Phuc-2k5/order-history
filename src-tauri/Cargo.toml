@@ -30,6 +30,7 @@ chrono = { version = "0.4.45", features = ["serde"] }
 bigdecimal = "0.4.11"
 dotenvy = "0.15.7"
 tokio = { version = "1.54.0", features = ["sync"] }
+argon2 = "0.5.3"
 
 [dev-dependencies]
 tokio = { version = "1.54.0", features = ["macros", "rt-multi-thread"] }

@@ -1,76 +1,90 @@
+use crate::{application::ShopService, domain::*};
 use tauri::State;
 
-use crate::{application::ShopService, domain::*};
-
+#[tauri::command]
+pub async fn login(
+    input: LoginInput,
+    service: State<'_, ShopService>,
+) -> Result<AuthSession, String> {
+    service.login(input).await
+}
+#[tauri::command]
+pub async fn restore_session(
+    session_token: String,
+    service: State<'_, ShopService>,
+) -> Result<AuthenticatedUser, String> {
+    service.restore_session(&session_token).await
+}
+#[tauri::command]
+pub async fn logout(session_token: String, service: State<'_, ShopService>) -> Result<(), String> {
+    service.logout(&session_token).await
+}
 #[tauri::command]
 pub async fn bootstrap_demo(service: State<'_, ShopService>) -> Result<Storefront, String> {
     service.bootstrap_demo().await
 }
-
 #[tauri::command]
 pub async fn get_storefront(service: State<'_, ShopService>) -> Result<Storefront, String> {
     service.storefront().await
 }
-
 #[tauri::command]
 pub async fn get_cart(
-    user_id: String,
+    session_token: String,
     service: State<'_, ShopService>,
 ) -> Result<CartView, String> {
-    service.cart(&user_id).await
+    service.cart(&session_token).await
 }
-
 #[tauri::command]
 pub async fn add_to_cart(
+    session_token: String,
     input: AddCartItemInput,
     service: State<'_, ShopService>,
 ) -> Result<CartView, String> {
-    service.add_to_cart(input).await
+    service.add_to_cart(&session_token, input).await
 }
-
 #[tauri::command]
 pub async fn update_cart_item(
+    session_token: String,
     input: UpdateCartItemInput,
     service: State<'_, ShopService>,
 ) -> Result<CartView, String> {
-    service.update_cart_item(input).await
+    service.update_cart_item(&session_token, input).await
 }
-
 #[tauri::command]
 pub async fn checkout(
+    session_token: String,
     input: CheckoutInput,
     service: State<'_, ShopService>,
 ) -> Result<CheckoutResult, String> {
-    service.checkout(input).await
+    service.checkout(&session_token, input).await
 }
-
 #[tauri::command]
 pub async fn get_orders(
-    user_id: String,
+    session_token: String,
     service: State<'_, ShopService>,
 ) -> Result<Vec<OrderSummary>, String> {
-    service.orders(&user_id).await
+    service.orders(&session_token).await
 }
-
 #[tauri::command]
 pub async fn get_order_detail(
+    session_token: String,
     order_id: String,
     service: State<'_, ShopService>,
 ) -> Result<OrderDetail, String> {
-    service.order_detail(&order_id).await
+    service.order_detail(&session_token, &order_id).await
 }
-
 #[tauri::command]
 pub async fn get_admin_dashboard(
+    session_token: String,
     service: State<'_, ShopService>,
 ) -> Result<AdminDashboard, String> {
-    service.admin_dashboard().await
+    service.admin_dashboard(&session_token).await
 }
-
 #[tauri::command]
 pub async fn update_order_status(
+    session_token: String,
     input: UpdateOrderStatusInput,
     service: State<'_, ShopService>,
 ) -> Result<(), String> {
-    service.update_order_status(input).await
+    service.update_order_status(&session_token, input).await
 }

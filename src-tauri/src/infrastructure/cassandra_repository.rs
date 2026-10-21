@@ -6,6 +6,7 @@ use std::{
     sync::Arc,
 };
 
+use argon2::{Argon2, PasswordHasher, password_hash::SaltString};
 use async_trait::async_trait;
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, NaiveDate, Utc};
@@ -21,6 +22,7 @@ use uuid::Uuid;
 use crate::{application::ShopRepository, domain::*};
 
 const DEMO_USER_ID: &str = "10000000-0000-4000-8000-000000000001";
+const ADMIN_USER_ID: &str = "10000000-0000-4000-8000-000000000002";
 const PHONE_CATEGORY_ID: &str = "20000000-0000-4000-8000-000000000001";
 const STORE_TOTAL_CATEGORY_ID: &str = "00000000-0000-0000-0000-000000000000";
 
@@ -109,6 +111,15 @@ impl CassandraShopRepository {
 
     fn db_error(context: &str, error: impl std::fmt::Display) -> String {
         format!("{context}: {error}")
+    }
+
+    fn password_hash(password: &str, salt: &str) -> Result<String, String> {
+        let salt = SaltString::encode_b64(salt.as_bytes())
+            .map_err(|error| format!("Không thể tạo salt mật khẩu: {error}"))?;
+        Argon2::default()
+            .hash_password(password.as_bytes(), &salt)
+            .map(|hash| hash.to_string())
+            .map_err(|error| format!("Không thể băm mật khẩu: {error}"))
     }
 
     async fn product_name(&self, product_id: Uuid) -> Result<String, String> {
@@ -326,6 +337,7 @@ impl ShopRepository for CassandraShopRepository {
         let now = Utc::now();
         let category_id = Self::parse_id(PHONE_CATEGORY_ID, "danh mục")?;
         let user_id = Self::parse_id(DEMO_USER_ID, "người dùng")?;
+        let admin_id = Self::parse_id(ADMIN_USER_ID, "quản trị viên")?;
         let brands = [
             (
                 Self::parse_id("30000000-0000-4000-8000-000000000001", "hãng")?,
@@ -362,20 +374,42 @@ impl ShopRepository for CassandraShopRepository {
                 .map_err(|error| Self::db_error("Không thể tạo hãng mẫu", error))?;
         }
 
-        session
-            .query_unpaged(
-                "INSERT INTO shop.users (user_id, full_name, email, password_hash, phone, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (user_id, "Khách hàng Demo", "demo@phonestore.local", "demo-not-for-production", "0901234567", "active", now, now),
-            )
-            .await
-            .map_err(|error| Self::db_error("Không thể tạo người dùng mẫu", error))?;
-        session
-            .query_unpaged(
-                "INSERT INTO shop.users_by_email (email, user_id, full_name, status) VALUES (?, ?, ?, ?)",
-                ("demo@phonestore.local", user_id, "Khách hàng Demo", "active"),
-            )
-            .await
-            .map_err(|error| Self::db_error("Không thể tạo chỉ mục email mẫu", error))?;
+        let demo_users = [
+            (
+                user_id,
+                "Khách hàng Demo",
+                "customer@phonestore.local",
+                "Customer@123",
+                "customer",
+                "0901234567",
+                "phonestore-customer",
+            ),
+            (
+                admin_id,
+                "Quản trị viên",
+                "admin@phonestore.local",
+                "Admin@123",
+                "admin",
+                "0900000000",
+                "phonestore-admin",
+            ),
+        ];
+        for (id, name, email, password, role, phone, salt) in demo_users {
+            let password_hash = Self::password_hash(password, salt)?;
+            session.query_unpaged(
+                "INSERT INTO shop.users (user_id, full_name, email, password_hash, phone, role, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (id, name, email, password_hash.as_str(), phone, role, "active", now, now),
+            ).await.map_err(|error| Self::db_error("Không thể tạo người dùng mẫu", error))?;
+            session.query_unpaged(
+                "INSERT INTO shop.users_by_email (email, user_id, full_name, role, status) VALUES (?, ?, ?, ?, ?)",
+                (email, id, name, role, "active"),
+            ).await.map_err(|error| Self::db_error("Không thể tạo chỉ mục email mẫu", error))?;
+        }
+
+        let existing_storefront = self.storefront().await?;
+        if !existing_storefront.products.is_empty() {
+            return Ok(existing_storefront);
+        }
 
         let (products, variants) = Self::seed_products()?;
         for product in &products {
@@ -573,7 +607,6 @@ impl ShopRepository for CassandraShopRepository {
             }
         }
         Ok(Storefront {
-            demo_user_id: DEMO_USER_ID.into(),
             categories: categories
                 .into_iter()
                 .map(|(id, name)| CategoryView {
@@ -583,6 +616,66 @@ impl ShopRepository for CassandraShopRepository {
                 .collect(),
             products,
         })
+    }
+
+    async fn user_credentials(&self, email: &str) -> Result<Option<UserCredentials>, String> {
+        let session = self.session().await?;
+        let index = session
+            .query_unpaged(
+                "SELECT user_id, full_name, role, status FROM shop.users_by_email WHERE email = ?",
+                (email,),
+            )
+            .await
+            .map_err(|error| Self::db_error("Không thể đọc tài khoản", error))?
+            .into_rows_result()
+            .map_err(|error| Self::db_error("Dữ liệu tài khoản không hợp lệ", error))?
+            .maybe_first_row::<(Uuid, String, String, String)>()
+            .map_err(|error| Self::db_error("Không thể giải mã tài khoản", error))?;
+        let Some((user_id, full_name, role, status)) = index else {
+            return Ok(None);
+        };
+        if status != "active" {
+            return Ok(None);
+        }
+        let password_hash = session
+            .query_unpaged(
+                "SELECT password_hash FROM shop.users WHERE user_id = ?",
+                (user_id,),
+            )
+            .await
+            .map_err(|error| Self::db_error("Không thể đọc mật khẩu", error))?
+            .into_rows_result()
+            .map_err(|error| Self::db_error("Dữ liệu mật khẩu không hợp lệ", error))?
+            .maybe_first_row::<(String,)>()
+            .map_err(|error| Self::db_error("Không thể giải mã mật khẩu", error))?
+            .map(|row| row.0);
+        Ok(password_hash.map(|password_hash| UserCredentials {
+            user: AuthenticatedUser {
+                id: user_id.to_string(),
+                full_name,
+                email: email.into(),
+                role,
+            },
+            password_hash,
+        }))
+    }
+
+    async fn order_owner(&self, order_id: &str) -> Result<String, String> {
+        let order_id = Self::parse_id(order_id, "đơn hàng")?;
+        self.session()
+            .await?
+            .query_unpaged(
+                "SELECT user_id FROM shop.orders_by_id WHERE order_id = ?",
+                (order_id,),
+            )
+            .await
+            .map_err(|error| Self::db_error("Không thể đọc chủ đơn hàng", error))?
+            .into_rows_result()
+            .map_err(|error| Self::db_error("Dữ liệu chủ đơn không hợp lệ", error))?
+            .maybe_first_row::<(Uuid,)>()
+            .map_err(|error| Self::db_error("Không thể giải mã chủ đơn", error))?
+            .map(|row| row.0.to_string())
+            .ok_or_else(|| "Không tìm thấy đơn hàng.".into())
     }
 
     async fn cart(&self, user_id: &str) -> Result<CartView, String> {
@@ -1025,10 +1118,46 @@ mod tests {
                 .all(|product| !product.variants.is_empty())
         );
 
+        let service =
+            crate::application::ShopService::new(Arc::new(CassandraShopRepository::from_env()));
+        let customer_session = service
+            .login(LoginInput {
+                email: "customer@phonestore.local".into(),
+                password: "Customer@123".into(),
+            })
+            .await
+            .expect("customer should log in with the seeded password");
+        assert_eq!(customer_session.user.role, "customer");
+        assert!(
+            service
+                .admin_dashboard(&customer_session.token)
+                .await
+                .is_err(),
+            "customer must not access the admin dashboard"
+        );
+        service
+            .logout(&customer_session.token)
+            .await
+            .expect("logout should revoke the session");
+        assert!(service.cart(&customer_session.token).await.is_err());
+
+        let admin_session = service
+            .login(LoginInput {
+                email: "admin@phonestore.local".into(),
+                password: "Admin@123".into(),
+            })
+            .await
+            .expect("admin should log in with the seeded password");
+        assert_eq!(admin_session.user.role, "admin");
+        service
+            .admin_dashboard(&admin_session.token)
+            .await
+            .expect("admin should access the dashboard");
+
         let variant_id = storefront.products[0].variants[0].id.clone();
         let cart = repository
             .add_to_cart(AddCartItemInput {
-                user_id: storefront.demo_user_id.clone(),
+                user_id: DEMO_USER_ID.into(),
                 variant_id: variant_id.clone(),
                 quantity: 1,
             })
@@ -1039,7 +1168,7 @@ mod tests {
 
         let checkout = repository
             .checkout(CheckoutInput {
-                user_id: storefront.demo_user_id.clone(),
+                user_id: DEMO_USER_ID.into(),
                 shipping_name: "Khách hàng Smoke Test".into(),
                 shipping_phone: "0901234567".into(),
                 shipping_email: "smoke@phonestore.local".into(),
@@ -1065,7 +1194,7 @@ mod tests {
             .expect("the denormalized order status should be updated");
 
         let orders = repository
-            .orders(&storefront.demo_user_id)
+            .orders(DEMO_USER_ID)
             .await
             .expect("the user order history should be readable");
         assert!(
@@ -1077,7 +1206,7 @@ mod tests {
         // A repeated smoke run returns the existing idempotent order before clearing the new cart.
         repository
             .update_cart_item(UpdateCartItemInput {
-                user_id: storefront.demo_user_id,
+                user_id: DEMO_USER_ID.into(),
                 variant_id,
                 quantity: 0,
             })
