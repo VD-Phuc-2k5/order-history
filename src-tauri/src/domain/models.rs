@@ -33,6 +33,7 @@ pub struct ProductView {
     pub name: String,
     pub description: String,
     pub thumbnail_url: String,
+    pub created_at: String,
     pub variants: Vec<VariantView>,
 }
 
@@ -186,6 +187,14 @@ pub struct AdminDashboard {
     pub order_count: i64,
     pub orders: Vec<OrderSummary>,
     pub inventory: Vec<InventorySummary>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProductSalesDay {
+    pub date: String,
+    pub product_name: String,
+    pub quantity_sold: i64,
 }
 
 #[derive(Debug, Clone, Deserialize)]

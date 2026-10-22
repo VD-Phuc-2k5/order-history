@@ -81,6 +81,16 @@ pub async fn get_admin_dashboard(
     service.admin_dashboard(&session_token).await
 }
 #[tauri::command]
+pub async fn get_product_sales_by_day(
+    session_token: String,
+    product_id: String,
+    service: State<'_, ShopService>,
+) -> Result<Vec<ProductSalesDay>, String> {
+    service
+        .product_sales_by_day(&session_token, &product_id)
+        .await
+}
+#[tauri::command]
 pub async fn update_order_status(
     session_token: String,
     input: UpdateOrderStatusInput,

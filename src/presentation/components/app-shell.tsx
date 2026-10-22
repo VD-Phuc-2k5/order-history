@@ -14,6 +14,7 @@ interface AppShellProps {
 }
 
 const navigation: Array<{ id: AppView; label: string }> = [
+  { id: "products", label: "Sản phẩm" },
   { id: "store", label: "Cửa hàng" },
   { id: "orders", label: "Đơn hàng" },
   { id: "admin", label: "Quản trị" },
@@ -21,7 +22,9 @@ const navigation: Array<{ id: AppView; label: string }> = [
 
 export function AppShell({ view, cartCount, children, user, onNavigate, onLogout }: AppShellProps) {
   const visibleNavigation = navigation.filter((item) =>
-    user.role === "admin" ? item.id === "store" || item.id === "admin" : item.id !== "admin",
+    user.role === "admin"
+      ? item.id === "store" || item.id === "products" || item.id === "admin"
+      : item.id !== "admin",
   );
   return (
     <div className="app-shell">

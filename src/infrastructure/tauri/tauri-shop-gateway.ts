@@ -9,6 +9,7 @@ import type {
   CheckoutForm,
   OrderDetail,
   OrderSummary,
+  ProductSalesDay,
   Storefront,
 } from "@/domain/shop";
 
@@ -72,6 +73,10 @@ export class TauriShopGateway implements ShopGateway {
 
   getAdminDashboard(token: string): Promise<AdminDashboard> {
     return invoke("get_admin_dashboard", { sessionToken: token });
+  }
+
+  getProductSalesByDay(token: string, productId: string): Promise<ProductSalesDay[]> {
+    return invoke("get_product_sales_by_day", { sessionToken: token, productId });
   }
 
   updateOrderStatus(token: string, orderId: string, status: string): Promise<void> {

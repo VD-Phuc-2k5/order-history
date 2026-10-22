@@ -15,6 +15,7 @@ use scylla::{
     client::session_builder::SessionBuilder,
     errors::TranslationError,
     policies::address_translator::{AddressTranslator, UntranslatedPeer},
+    value::Counter,
 };
 use tokio::sync::OnceCell;
 use uuid::Uuid;
@@ -499,7 +500,7 @@ impl ShopRepository for CassandraShopRepository {
         for (category_id, category_name) in &categories {
             let product_rows = session
                 .query_unpaged(
-                    "SELECT product_id, brand_id, name, thumbnail_url FROM shop.products_by_category WHERE category_id = ?",
+                    "SELECT product_id, brand_id, name, thumbnail_url, created_at FROM shop.products_by_category WHERE category_id = ?",
                     (*category_id,),
                 )
                 .await
@@ -507,10 +508,10 @@ impl ShopRepository for CassandraShopRepository {
                 .into_rows_result()
                 .map_err(|error| Self::db_error("Dữ liệu sản phẩm không hợp lệ", error))?;
             let product_rows = product_rows
-                .rows::<(Uuid, Uuid, String, String)>()
+                .rows::<(Uuid, Uuid, String, String, DateTime<Utc>)>()
                 .map_err(|error| Self::db_error("Không thể giải mã sản phẩm", error))?;
             for row in product_rows {
-                let (product_id, brand_id, product_name, thumbnail_url) =
+                let (product_id, brand_id, product_name, thumbnail_url, created_at) =
                     row.map_err(|error| Self::db_error("Không thể giải mã dòng sản phẩm", error))?;
                 if !seen_product_ids.insert(product_id) {
                     continue;
@@ -602,6 +603,7 @@ impl ShopRepository for CassandraShopRepository {
                     name: product_name,
                     description: details,
                     thumbnail_url,
+                    created_at: created_at.to_rfc3339(),
                     variants,
                 });
             }
@@ -835,6 +837,13 @@ impl ShopRepository for CassandraShopRepository {
                 "INSERT INTO shop.order_items_by_order (order_id, item_id, product_id, variant_id, sku, product_name, color_name, storage_gb, ram_gb, unit_price, currency, quantity, line_discount, line_total) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (order_id, item_id, product_id, variant_id, item.sku.as_str(), item.product_name.as_str(), item.color_name.as_str(), item.storage_gb, variant, &unit_price, item.currency.as_str(), item.quantity, BigDecimal::from(0), &line_total),
             ).await.map_err(|error| Self::db_error("Không thể lưu chi tiết đơn", error))?;
+            session
+                .query_unpaged(
+                    "UPDATE shop.product_sales_by_day SET quantity_sold = quantity_sold + ? WHERE product_id = ? AND sales_date = ?",
+                    (Counter(i64::from(item.quantity)), product_id, now.date_naive()),
+                )
+                .await
+                .map_err(|error| Self::db_error("Không thể cập nhật số lượng bán theo ngày", error))?;
             let (available, reserved) = self.variant_inventory(variant_id).await?;
             session.query_unpaged(
                 "UPDATE shop.inventory_by_variant SET available_quantity = ?, reserved_quantity = ?, updated_at = ? WHERE variant_id = ?",
@@ -1067,6 +1076,34 @@ impl ShopRepository for CassandraShopRepository {
         })
     }
 
+    async fn product_sales_by_day(&self, product_id: &str) -> Result<Vec<ProductSalesDay>, String> {
+        let product_id = Self::parse_id(product_id, "sản phẩm")?;
+        let product_name = self.product_name(product_id).await?;
+        let rows = self
+            .session()
+            .await?
+            .query_unpaged(
+                "SELECT sales_date, quantity_sold FROM shop.product_sales_by_day WHERE product_id = ?",
+                (product_id,),
+            )
+            .await
+            .map_err(|error| Self::db_error("Không thể đọc thống kê sản phẩm", error))?
+            .into_rows_result()
+            .map_err(|error| Self::db_error("Dữ liệu thống kê sản phẩm không hợp lệ", error))?;
+        rows.rows::<(NaiveDate, Counter)>()
+            .map_err(|error| Self::db_error("Không thể giải mã thống kê sản phẩm", error))?
+            .map(|row| {
+                let (date, quantity_sold) =
+                    row.map_err(|error| Self::db_error("Không thể giải mã dòng thống kê", error))?;
+                Ok(ProductSalesDay {
+                    date: date.to_string(),
+                    product_name: product_name.clone(),
+                    quantity_sold: quantity_sold.0,
+                })
+            })
+            .collect()
+    }
+
     async fn update_order_status(&self, input: UpdateOrderStatusInput) -> Result<(), String> {
         let order_id = Self::parse_id(&input.order_id, "đơn hàng")?;
         let session = self.session().await?;
@@ -1218,5 +1255,43 @@ mod tests {
             .await
             .expect("the inventory dashboard should read Cassandra");
         assert_eq!(dashboard.inventory.len(), 6);
+
+        let counter_product_id = Uuid::new_v4();
+        let counter_date = Utc::now().date_naive();
+        repository
+            .session()
+            .await
+            .expect("Cassandra should be connected")
+            .query_unpaged(
+                "UPDATE shop.product_sales_by_day SET quantity_sold = quantity_sold + ? WHERE product_id = ? AND sales_date = ?",
+                (Counter(1), counter_product_id, counter_date),
+            )
+            .await
+            .expect("the Scylla Counter type should serialize");
+        let counter = repository
+            .session()
+            .await
+            .expect("Cassandra should be connected")
+            .query_unpaged(
+                "SELECT quantity_sold FROM shop.product_sales_by_day WHERE product_id = ? AND sales_date = ?",
+                (counter_product_id, counter_date),
+            )
+            .await
+            .expect("the counter should be readable")
+            .into_rows_result()
+            .expect("counter rows should be valid")
+            .first_row::<(Counter,)>()
+            .expect("the counter row should exist");
+        assert_eq!(counter.0.0, 1);
+        repository
+            .session()
+            .await
+            .expect("Cassandra should be connected")
+            .query_unpaged(
+                "DELETE FROM shop.product_sales_by_day WHERE product_id = ?",
+                (counter_product_id,),
+            )
+            .await
+            .expect("the temporary counter should be removed");
     }
 }

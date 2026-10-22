@@ -13,6 +13,7 @@ import { OrderDetailModal } from "./components/order-detail-modal";
 import { LoginView } from "./components/login-view";
 import { OrdersView } from "./components/orders-view";
 import { ProductCard } from "./components/product-card";
+import { ProductCatalogView } from "./components/product-catalog-view";
 import { useShop } from "./hooks/use-shop";
 
 export function ShopApplication() {
@@ -20,8 +21,12 @@ export function ShopApplication() {
   const shop = useShop(gateway);
   const [view, setView] = useState<AppView>("store");
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [selectedSalesProduct, setSelectedSalesProduct] = useState("");
 
   const cartCount = shop.cart.items.reduce((sum, item) => sum + item.quantity, 0);
+  const newestProducts = [...(shop.storefront?.products ?? [])]
+    .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
+    .slice(0, 3);
 
   if (shop.loading) {
     return (
@@ -51,7 +56,7 @@ export function ShopApplication() {
       }}
     >
       {shop.error && (
-        <div className="alert alert--error">
+        <div aria-live="assertive" className="alert alert--error" role="alert">
           <span>{shop.error}</span>
           <button onClick={shop.actions.clearMessage} type="button">
             ×
@@ -59,7 +64,7 @@ export function ShopApplication() {
         </div>
       )}
       {shop.notice && (
-        <div className="alert alert--success">
+        <div aria-live="polite" className="alert alert--success" role="status">
           <span>{shop.notice}</span>
           <button onClick={shop.actions.clearMessage} type="button">
             ×
@@ -126,7 +131,7 @@ export function ShopApplication() {
               </span>
             </div>
             <div className="product-grid">
-              {shop.storefront?.products.map((product) => (
+              {newestProducts.map((product) => (
                 <ProductCard
                   disabled={shop.busy}
                   key={product.id}
@@ -135,8 +140,25 @@ export function ShopApplication() {
                 />
               ))}
             </div>
+            <div className="products-section__more">
+              <button
+                className="button button--outline"
+                onClick={() => setView("products")}
+                type="button"
+              >
+                Xem tất cả sản phẩm →
+              </button>
+            </div>
           </section>
         </>
+      )}
+      {view === "products" && (
+        <ProductCatalogView
+          busy={shop.busy}
+          onAdd={shop.actions.addToCart}
+          onBack={() => setView("store")}
+          products={shop.storefront?.products ?? []}
+        />
       )}
       {view === "cart" && (
         <CartView
@@ -151,7 +173,18 @@ export function ShopApplication() {
         <OrdersView busy={shop.busy} orders={shop.orders} onOpen={shop.actions.openOrder} />
       )}
       {view === "admin" && (
-        <AdminView admin={shop.admin} busy={shop.busy} onStatus={shop.actions.updateOrderStatus} />
+        <AdminView
+          admin={shop.admin}
+          busy={shop.busy}
+          onProduct={async (productId) => {
+            setSelectedSalesProduct(productId);
+            if (productId) await shop.actions.loadProductSales(productId);
+          }}
+          onStatus={shop.actions.updateOrderStatus}
+          productSales={shop.productSales}
+          products={shop.storefront?.products ?? []}
+          selectedProductId={selectedSalesProduct}
+        />
       )}
 
       {checkoutOpen && (

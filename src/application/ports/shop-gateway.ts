@@ -6,6 +6,7 @@ import type {
   CheckoutForm,
   OrderDetail,
   OrderSummary,
+  ProductSalesDay,
   Storefront,
 } from "@/domain/shop";
 
@@ -22,5 +23,6 @@ export interface ShopGateway {
   getOrders(token: string): Promise<OrderSummary[]>;
   getOrderDetail(token: string, orderId: string): Promise<OrderDetail>;
   getAdminDashboard(token: string): Promise<AdminDashboard>;
+  getProductSalesByDay(token: string, productId: string): Promise<ProductSalesDay[]>;
   updateOrderStatus(token: string, orderId: string, status: string): Promise<void>;
 }

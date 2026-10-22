@@ -10,6 +10,7 @@ import type {
   CheckoutForm,
   OrderDetail,
   OrderSummary,
+  ProductSalesDay,
   Storefront,
 } from "@/domain/shop";
 import { readableError } from "@/shared/format";
@@ -23,11 +24,24 @@ export function useShop(gateway: ShopGateway) {
   const [cart, setCart] = useState<Cart>(emptyCart);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [admin, setAdmin] = useState<AdminDashboard | null>(null);
+  const [productSales, setProductSales] = useState<ProductSalesDay[]>([]);
   const [orderDetail, setOrderDetail] = useState<OrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNotice(""), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!error) return;
+    const timeout = window.setTimeout(() => setError(""), 7000);
+    return () => window.clearTimeout(timeout);
+  }, [error]);
 
   const loadPrivateData = useCallback(
     async (token: string, user: AuthenticatedUser) => {
@@ -116,6 +130,7 @@ export function useShop(gateway: ShopGateway) {
           setCart(emptyCart);
           setOrders([]);
           setAdmin(null);
+          setProductSales([]);
           setOrderDetail(null);
         }),
       addToCart: (variantId: string) =>
@@ -151,6 +166,10 @@ export function useShop(gateway: ShopGateway) {
           setAdmin(await gateway.getAdminDashboard(token));
           setNotice("Đã cập nhật trạng thái đơn hàng.");
         }),
+      loadProductSales: (productId: string) =>
+        execute(async () => {
+          setProductSales(await gateway.getProductSalesByDay(requireToken(), productId));
+        }),
       clearMessage: () => {
         setError("");
         setNotice("");
@@ -165,6 +184,7 @@ export function useShop(gateway: ShopGateway) {
     cart,
     orders,
     admin,
+    productSales,
     orderDetail,
     loading,
     busy,

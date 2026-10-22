@@ -165,6 +165,16 @@ impl ShopService {
         self.repository.admin_dashboard().await
     }
 
+    pub async fn product_sales_by_day(
+        &self,
+        token: &str,
+        product_id: &str,
+    ) -> Result<Vec<ProductSalesDay>, String> {
+        self.require_admin(token).await?;
+        require_id(product_id, "sản phẩm")?;
+        self.repository.product_sales_by_day(product_id).await
+    }
+
     pub async fn update_order_status(
         &self,
         token: &str,

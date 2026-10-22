@@ -25,6 +25,7 @@ export interface Product {
   name: string;
   description: string;
   thumbnailUrl: string;
+  createdAt: string;
   variants: ProductVariant[];
 }
 
@@ -113,6 +114,12 @@ export interface AdminDashboard {
   inventory: InventorySummary[];
 }
 
+export interface ProductSalesDay {
+  date: string;
+  productName: string;
+  quantitySold: number;
+}
+
 export interface CheckoutForm {
   shippingName: string;
   shippingPhone: string;
@@ -121,4 +128,4 @@ export interface CheckoutForm {
   shippingNote: string;
 }
 
-export type AppView = "store" | "cart" | "orders" | "admin";
+export type AppView = "store" | "products" | "cart" | "orders" | "admin";

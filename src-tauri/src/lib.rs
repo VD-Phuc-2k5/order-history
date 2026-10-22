@@ -39,6 +39,7 @@ pub fn run() {
             commands::get_orders,
             commands::get_order_detail,
             commands::get_admin_dashboard,
+            commands::get_product_sales_by_day,
             commands::update_order_status,
         ])
         .run(tauri::generate_context!())

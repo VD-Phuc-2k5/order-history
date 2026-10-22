@@ -15,5 +15,6 @@ pub trait ShopRepository: Send + Sync {
     async fn orders(&self, user_id: &str) -> Result<Vec<OrderSummary>, String>;
     async fn order_detail(&self, order_id: &str) -> Result<OrderDetail, String>;
     async fn admin_dashboard(&self) -> Result<AdminDashboard, String>;
+    async fn product_sales_by_day(&self, product_id: &str) -> Result<Vec<ProductSalesDay>, String>;
     async fn update_order_status(&self, input: UpdateOrderStatusInput) -> Result<(), String>;
 }

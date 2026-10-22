@@ -26,3 +26,4 @@ SOURCE '/migrations/0021_create_sales_by_day_table.cql';
 SOURCE '/migrations/0022_create_search_sync_events_by_day_table.cql';
 SOURCE '/migrations/0023_add_role_to_users.cql';
 SOURCE '/migrations/0024_add_role_to_users_by_email.cql';
+SOURCE '/migrations/0025_create_product_sales_by_day_table.cql';

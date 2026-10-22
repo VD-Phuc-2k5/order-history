@@ -1,15 +1,28 @@
-import type { AdminDashboard } from "@/domain/shop";
+import type { AdminDashboard, Product, ProductSalesDay } from "@/domain/shop";
 import { formatDate, formatMoney, statusLabels } from "@/shared/format";
 
 interface AdminViewProps {
   admin: AdminDashboard | null;
   busy: boolean;
+  products: Product[];
+  productSales: ProductSalesDay[];
+  selectedProductId: string;
+  onProduct: (productId: string) => Promise<void>;
   onStatus: (orderId: string, status: string) => Promise<void>;
 }
 
-export function AdminView({ admin, busy, onStatus }: AdminViewProps) {
+export function AdminView({
+  admin,
+  busy,
+  products,
+  productSales,
+  selectedProductId,
+  onProduct,
+  onStatus,
+}: AdminViewProps) {
   if (!admin) return <div className="panel skeleton-block">Đang tải dữ liệu quản trị...</div>;
   const lowStock = admin.inventory.filter((item) => item.availableQuantity <= 10).length;
+  const maxQuantity = Math.max(1, ...productSales.map((item) => item.quantitySold));
 
   return (
     <section>
@@ -103,6 +116,56 @@ export function AdminView({ admin, busy, onStatus }: AdminViewProps) {
               </div>
             ))}
           </div>
+        </div>
+      </div>
+      <div className="panel product-sales-panel">
+        <div className="panel__heading">
+          <div>
+            <p className="eyebrow">Sản lượng theo ngày</p>
+            <h3>Số máy đã bán theo sản phẩm</h3>
+          </div>
+          <label>
+            Chọn sản phẩm
+            <select
+              disabled={busy}
+              onChange={(event) => void onProduct(event.target.value)}
+              value={selectedProductId}
+            >
+              <option value="">-- Chọn sản phẩm --</option>
+              {products.map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="sales-history">
+          {!selectedProductId ? (
+            <p className="muted padded">Chọn một sản phẩm để xem số lượng bán theo từng ngày.</p>
+          ) : productSales.length === 0 ? (
+            <p className="muted padded">
+              Sản phẩm này chưa phát sinh lượt bán kể từ khi bật thống kê.
+            </p>
+          ) : (
+            productSales.map((item) => (
+              <div className="sales-day" key={item.date}>
+                <div className="sales-day__meta">
+                  <span>{item.date}</span>
+                  <small>Theo ngày</small>
+                </div>
+                <div className="sales-day__bar" aria-hidden="true">
+                  <i
+                    style={{ width: `${Math.max(8, (item.quantitySold / maxQuantity) * 100)}%` }}
+                  />
+                </div>
+                <div className="sales-day__value">
+                  <strong>{item.quantitySold}</strong>
+                  <small> máy đã bán</small>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
       <p className="admin-footnote">
