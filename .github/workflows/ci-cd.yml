@@ -42,3 +42,4 @@ jobs:
     name: Publish Docker Image
     needs: build-tauri
     uses: ./.github/workflows/deploy-image.yml
+    secrets: inherit
