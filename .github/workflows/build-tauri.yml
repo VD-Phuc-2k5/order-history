@@ -1,4 +1,4 @@
-name: Build Tauri Desktop App
+name: Build Tauri Artifacts
 
 on:
   workflow_call:
@@ -8,8 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  build-linux:
-    name: Build Linux App
+  build:
+    name: Build Tauri Desktop
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -17,33 +17,34 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build Docker image
-        run: |
-          docker build \
-            -f Dockerfile.tauri \
-            -t order-history-tauri-builder .
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-      - name: Build application
-        run: |
-          mkdir -p "$RUNNER_TEMP/tauri-artifacts"
+      - name: Build Tauri artifacts
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.tauri
+          target: artifacts
+          outputs: type=local,dest=./artifacts
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
-          docker run --rm \
-            -v "$RUNNER_TEMP/tauri-artifacts:/app/src-tauri/target/release/bundle" \
-            order-history-tauri-builder
-
-      - name: Check build output
+      - name: Verify artifacts
+        shell: bash
         run: |
-          if [ -z "$(find "$RUNNER_TEMP/tauri-artifacts" -type f)" ]; then
-            echo "No installer artifacts were generated."
+          if [ ! -d "./artifacts" ] || [ -z "$(find ./artifacts -type f -print -quit)" ]; then
+            echo "::error::No Tauri build artifacts were generated."
             exit 1
           fi
 
-          find "$RUNNER_TEMP/tauri-artifacts" -type f
+          echo "Generated artifacts:"
+          find ./artifacts -type f -printf '%p (%s bytes)\n'
 
-      - name: Upload application artifacts
+      - name: Upload Tauri artifacts
         uses: actions/upload-artifact@v4
         with:
           name: order-history-linux
-          path: ${{ runner.temp }}/tauri-artifacts/
+          path: artifacts/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
