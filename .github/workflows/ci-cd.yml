@@ -38,8 +38,8 @@ jobs:
     needs: tauri-check
     uses: ./.github/workflows/build-tauri.yml
 
-  publish:
-    name: Publish Docker Image
+  publish-builder:
+    name: Publish Tauri Builder Image
     needs: build-tauri
     uses: ./.github/workflows/deploy-image.yml
     secrets: inherit

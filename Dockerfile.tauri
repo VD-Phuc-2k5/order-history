@@ -5,7 +5,6 @@ ENV CARGO_HOME=/root/.cargo
 ENV RUSTUP_HOME=/root/.rustup
 ENV PATH=/root/.cargo/bin:/usr/local/bin:/usr/bin:/bin
 
-# Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     curl \
@@ -22,14 +21,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Node.js 22 and Yarn
 RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get update \
     && apt-get install -y --no-install-recommends nodejs \
     && npm install -g yarn \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Rust
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
     | sh -s -- -y --profile minimal
 
@@ -39,9 +36,15 @@ COPY . .
 
 RUN yarn install --frozen-lockfile
 
+# Reusable builder image.
+CMD ["yarn", "tauri", "build"]
+
+# Build application and generate installer files.
+FROM builder AS build-artifacts
+
 RUN yarn tauri build
 
-# Export only build artifacts
+# Export generated artifacts.
 FROM scratch AS artifacts
 
-COPY --from=builder /app/src-tauri/target/release/bundle/ /bundle/
+COPY --from=build-artifacts /app/src-tauri/target/release/bundle/ /bundle/
