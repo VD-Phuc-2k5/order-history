@@ -1,0 +1,52 @@
+name: Build Tauri Desktop App
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    name: Build Linux App
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -f Dockerfile.tauri \
+            -t order-history-tauri-builder .
+
+      - name: Build application
+        run: |
+          mkdir -p "$RUNNER_TEMP/tauri-artifacts"
+
+          docker run --rm \
+            -v "$RUNNER_TEMP/tauri-artifacts:/app/src-tauri/target/release/bundle" \
+            order-history-tauri-builder
+
+      - name: Check build output
+        run: |
+          if [ -z "$(find "$RUNNER_TEMP/tauri-artifacts" -type f)" ]; then
+            echo "No installer artifacts were generated."
+            exit 1
+          fi
+
+          find "$RUNNER_TEMP/tauri-artifacts" -type f
+
+      - name: Upload application artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: order-history-linux
+          path: ${{ runner.temp }}/tauri-artifacts/
+          if-no-files-found: error
+          retention-days: 14
