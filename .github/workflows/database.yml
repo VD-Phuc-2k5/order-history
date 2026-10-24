@@ -1,17 +1,29 @@
-name: Cassandra Database CI
+name: Database CI
 
 on:
   push:
     branches:
       - main
+    paths:
+      - "database/migrations/**"
+      - ".github/workflows/database.yml"
+
   pull_request:
+    paths:
+      - "database/migrations/**"
+      - ".github/workflows/database.yml"
+
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: database-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  database:
+  test-database:
     name: Test Cassandra Migrations
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -24,6 +36,7 @@ jobs:
         env:
           CASSANDRA_CLUSTER_NAME: order-history-ci
           CASSANDRA_DC: datacenter1
+          CASSANDRA_RACK: rack1
           CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
         options: >-
           --health-cmd "cqlsh 127.0.0.1 9042 -e 'DESCRIBE KEYSPACES'"
@@ -33,34 +46,67 @@ jobs:
           --health-start-period 60s
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Install Cassandra client
-        run: pip install cqlsh
+      - name: Install cqlsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install cqlsh
 
       - name: Wait for Cassandra
         shell: bash
         run: |
-          set -e
+          set -euo pipefail
 
-          for i in $(seq 1 60); do
-            if cqlsh 127.0.0.1 9042 -e "DESCRIBE KEYSPACES"; then
-              echo "Cassandra is ready"
+          echo "Waiting for Cassandra to become available..."
+
+          for attempt in $(seq 1 60); do
+            if cqlsh 127.0.0.1 9042 \
+              -e "DESCRIBE KEYSPACES" >/dev/null 2>&1; then
+              echo "Cassandra is ready."
               exit 0
             fi
 
-            echo "Waiting for Cassandra ($i/60)..."
+            echo "Attempt ${attempt}/60: Cassandra is not ready yet."
             sleep 5
           done
 
-          echo "Cassandra failed to start"
+          echo "Cassandra did not become ready in time."
           exit 1
+
+      - name: Validate migration directory
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          MIGRATION_DIR="database/migrations"
+
+          if [[ ! -d "$MIGRATION_DIR" ]]; then
+            echo "::error::Migration directory not found: $MIGRATION_DIR"
+            exit 1
+          fi
+
+          if ! find "$MIGRATION_DIR" \
+            -maxdepth 1 \
+            -type f \
+            -name '[0-9]*.cql' \
+            -print -quit | grep -q .; then
+            echo "::error::No numbered CQL migration files found."
+            exit 1
+          fi
+
+          echo "Migration files:"
+          find "$MIGRATION_DIR" \
+            -maxdepth 1 \
+            -type f \
+            -name '[0-9]*.cql' \
+            | sort
 
       - name: Run database migrations
         shell: bash
@@ -69,29 +115,45 @@ jobs:
 
           MIGRATION_DIR="database/migrations"
 
-          if [ ! -d "$MIGRATION_DIR" ]; then
-            echo "Migration directory not found: $MIGRATION_DIR"
-            exit 1
-          fi
+          while IFS= read -r migration; do
+            echo "::group::Running migration: $migration"
 
-          mapfile -t MIGRATIONS < <(
+            cqlsh 127.0.0.1 9042 -f "$migration"
+
+            echo "Migration completed: $migration"
+            echo "::endgroup::"
+          done < <(
             find "$MIGRATION_DIR" \
               -maxdepth 1 \
               -type f \
-              -name '*.cql' | sort
+              -name '[0-9]*.cql' \
+              | sort
           )
 
-          if [ "${#MIGRATIONS[@]}" -eq 0 ]; then
-            echo "No CQL migration files found"
+          echo "All database migrations completed successfully."
+
+      - name: Verify database schema
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Verifying keyspace..."
+
+          cqlsh 127.0.0.1 9042 \
+            -e "DESCRIBE KEYSPACES"
+
+          echo "Verifying tables..."
+
+          cqlsh 127.0.0.1 9042 \
+            -e "SELECT keyspace_name, table_name FROM system_schema.tables;" \
+            > /tmp/cassandra-tables.txt
+
+          cat /tmp/cassandra-tables.txt
+
+          if ! grep -q "shop" /tmp/cassandra-tables.txt; then
+            echo "::error::Expected application keyspace was not found."
+            echo "Check the keyspace name in your migration files."
             exit 1
           fi
 
-          for migration in "${MIGRATIONS[@]}"; do
-            echo "Running $migration"
-            cqlsh 127.0.0.1 9042 -f "$migration"
-          done
-
-      - name: Verify Cassandra schema
-        run: |
-          cqlsh 127.0.0.1 9042 \
-            -e "DESCRIBE KEYSPACES"
+          echo "Database schema verification completed."
