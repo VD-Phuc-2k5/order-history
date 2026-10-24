@@ -1,18 +1,7 @@
 name: Database CI
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "database/migrations/**"
-      - ".github/workflows/database.yml"
-
-  pull_request:
-    paths:
-      - "database/migrations/**"
-      - ".github/workflows/database.yml"
-
+  workflow_call:
   workflow_dispatch:
 
 permissions:

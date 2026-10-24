@@ -1,13 +1,7 @@
 name: Publish Tauri Builder Image
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - Dockerfile.tauri
-      - .dockerignore
-      - .github/workflows/deploy-image.yml
+  workflow_call:
   workflow_dispatch:
 
 permissions:
