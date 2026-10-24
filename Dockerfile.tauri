@@ -1,4 +1,4 @@
-FROM ubuntu:22.04
+FROM ubuntu:22.04 AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV CARGO_HOME=/root/.cargo
@@ -35,10 +35,13 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
 
 WORKDIR /app
 
-# Copy source code
 COPY . .
 
-# Install frontend dependencies and build Tauri
 RUN yarn install --frozen-lockfile
 
-CMD ["yarn", "tauri", "build"]
+RUN yarn tauri build
+
+# Export only build artifacts
+FROM scratch AS artifacts
+
+COPY --from=builder /app/src-tauri/target/release/bundle/ /bundle/
