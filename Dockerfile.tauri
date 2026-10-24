@@ -1,44 +1,46 @@
-FROM ubuntu:22.04
+# Stage 1: Build Tauri application
+FROM ubuntu:22.04 AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV CARGO_HOME=/root/.cargo
 ENV RUSTUP_HOME=/root/.rustup
 ENV PATH=/root/.cargo/bin:/usr/local/bin:/usr/bin:/bin
 
-RUN apt-get update && apt-get install -y \
-    build-essential \
-    curl \
-    wget \
-    file \
-    git \
-    pkg-config \
-    libssl-dev \
-    libgtk-3-dev \
-    libayatana-appindicator3-dev \
-    librsvg2-dev \
-    patchelf \
-    libwebkit2gtk-4.1-dev \
-    ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends 
+    build-essential 
+    curl 
+    wget 
+    file 
+    git 
+    pkg-config 
+    libssl-dev 
+    libgtk-3-dev 
+    libayatana-appindicator3-dev 
+    librsvg2-dev 
+    patchelf 
+    libwebkit2gtk-4.1-dev 
+    ca-certificates 
     && rm -rf /var/lib/apt/lists/*
 
-# Install Node.js 22
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
-    && apt-get update \
-    && apt-get install -y nodejs \
-    && npm install -g yarn \
+# Install Node.js 22 and Yarn
+RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - 
+    && apt-get update 
+    && apt-get install -y --no-install-recommends nodejs 
+    && npm install -g yarn 
     && rm -rf /var/lib/apt/lists/*
 
 # Install Rust
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs 
     | sh -s -- -y --profile minimal
 
 WORKDIR /app
 
-# Copy source code
 COPY . .
 
-# Install frontend dependencies
-RUN yarn install --frozen-lockfile
+RUN yarn install --frozen-lockfile 
+    && yarn tauri build
 
-# Build Tauri desktop application
-CMD ["yarn", "tauri", "build"]
+# Stage 2: Export build artifacts only
+FROM scratch AS artifacts
+
+COPY --from=builder /app/src-tauri/target/release/bundle/ /bundle/
