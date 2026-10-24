@@ -1,17 +1,16 @@
-name: Publish Tauri Builder Image
+name: Publish Tauri Release Image
 
 on:
   workflow_call:
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   publish:
-    name: Build and Push Tauri Builder
+    name: Build and Push Release Image
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -30,17 +29,17 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ vars.DOCKERHUB_USERNAME }}/order-history-tauri-builder
+          images: ${{ vars.DOCKERHUB_USERNAME }}/order-history-release
           tags: |
             type=raw,value=latest
             type=sha
 
-      - name: Build and push builder image
+      - name: Build and push release image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: Dockerfile.tauri
-          target: builder
+          target: release
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

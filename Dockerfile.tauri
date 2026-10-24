@@ -1,3 +1,6 @@
+# ==========================================
+# STAGE 1: BUILD ENVIRONMENT
+# ==========================================
 FROM ubuntu:22.04 AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -30,21 +33,26 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
     | sh -s -- -y --profile minimal
 
+# ==========================================
+# STAGE 2: BUILD APPLICATION
+# ==========================================
+FROM builder AS app-build
+
 WORKDIR /app
 
-COPY . .
+COPY package.json yarn.lock ./
 
 RUN yarn install --frozen-lockfile
 
-# Reusable builder image.
-CMD ["yarn", "tauri", "build"]
-
-# Build application and generate installer files.
-FROM builder AS build-artifacts
+COPY . .
 
 RUN yarn tauri build
 
-# Export generated artifacts.
-FROM scratch AS artifacts
+# ==========================================
+# STAGE 3: CLEAN RELEASE IMAGE
+# ==========================================
+FROM scratch AS release
 
-COPY --from=build-artifacts /app/src-tauri/target/release/bundle/ /bundle/
+COPY --from=app-build \
+    /app/src-tauri/target/release/bundle/ \
+    /bundle/
