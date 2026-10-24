@@ -6,6 +6,9 @@ services:
       CASSANDRA_DC: datacenter1
       CASSANDRA_RACK: rack1
       CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      MAX_HEAP_SIZE: 2G
+      HEAP_NEWSIZE: 400M
+    mem_limit: 4g
     ports:
       - "127.0.0.1:${CASSANDRA_PORT}:9042"
     volumes:
