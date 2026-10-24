@@ -1,0 +1,44 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    uses: ./.github/workflows/lint.yml
+
+  test:
+    name: Test Application
+    needs: lint
+    uses: ./.github/workflows/test.yml
+
+  build:
+    name: Build Next.js
+    needs: test
+    uses: ./.github/workflows/build.yml
+
+  database:
+    name: Test Database
+    needs: build
+    uses: ./.github/workflows/database.yml
+
+  tauri-check:
+    name: Tauri Checks
+    needs: database
+    uses: ./.github/workflows/tauri.yml
+
+  build-tauri:
+    name: Build Tauri Desktop
+    needs: tauri-check
+    uses: ./.github/workflows/build-tauri.yml
+
+  publish:
+    name: Publish Docker Image
+    needs: build-tauri
+    uses: ./.github/workflows/deploy-image.yml
