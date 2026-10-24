@@ -1,0 +1,94 @@
+name: Database CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  cassandra:
+    name: Cassandra 5.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      cassandra:
+        image: cassandra:5.0
+        env:
+          CASSANDRA_CLUSTER_NAME: order-history-ci
+          CASSANDRA_DC: datacenter1
+          CASSANDRA_RACK: rack1
+          CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+          MAX_HEAP_SIZE: 1G
+          HEAP_NEWSIZE: 200M
+        ports:
+          - 9042:9042
+        options: >-
+          --health-cmd "cqlsh 127.0.0.1 9042 -e 'DESCRIBE KEYSPACES' >/dev/null 2>&1"
+          --health-interval 15s
+          --health-timeout 10s
+          --health-retries 20
+          --health-start-period 90s
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Cassandra driver
+        run: python -m pip install cassandra-driver
+
+      - name: Wait for Cassandra
+        env:
+          CASSANDRA_HOST: 127.0.0.1
+          CASSANDRA_PORT: 9042
+        run: |
+          python - <<'PY'
+          import os
+          import time
+          from cassandra.cluster import Cluster
+
+          host = os.environ["CASSANDRA_HOST"]
+          port = int(os.environ["CASSANDRA_PORT"])
+          deadline = time.time() + 300
+          last_error = None
+
+          while time.time() < deadline:
+              cluster = None
+              try:
+                  cluster = Cluster([host], port=port)
+                  session = cluster.connect()
+                  session.execute("DESCRIBE KEYSPACES")
+                  print("Cassandra is ready.")
+                  break
+              except Exception as exc:
+                  last_error = exc
+                  time.sleep(5)
+              finally:
+                  if cluster is not None:
+                      cluster.shutdown()
+          else:
+              raise SystemExit(f"Cassandra did not become ready: {last_error}")
+          PY
+
+      - name: Verify Cassandra connection
+        run: |
+          python - <<'PY'
+          from cassandra.cluster import Cluster
+
+          cluster = Cluster(["127.0.0.1"], port=9042)
+          try:
+              session = cluster.connect()
+              rows = session.execute("SELECT release_version FROM system.local")
+              row = rows.one()
+              assert row is not None, "Cassandra returned no local node"
+              print(f"Cassandra version: {row.release_version}")
+          finally:
+              cluster.shutdown()
+          PY
